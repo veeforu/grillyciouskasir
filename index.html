@@ -3412,6 +3412,8 @@ let lastSyncTimestamp = 0;
 let reorderSyncTimer = null;
 let categorySyncTimer = null;
 let isProcessingTransaction = false;
+let lastPaymentSubmitTime = 0;
+const PAYMENT_DOUBLE_CLICK_GUARD_MS = 2000;
 let isFlushingOfflineQueue = false;
 
 const STORAGE_KEYS = {
@@ -6501,6 +6503,8 @@ function openPaymentModal() {
   generateQuickCashButtons(grandTotal);
   calculateChange();
 
+  document.getElementById('btnPayAndPrint').classList.remove('opacity-60');
+  document.getElementById('btnPayOnly').classList.remove('opacity-60');
   openModal('payment');
   setTimeout(() => document.getElementById('cashPaidInput').select(), 150);
 }
@@ -6689,14 +6693,21 @@ function calculateChange() {
 }
 
 async function processTransaction(shouldPrint = true) {
-  // Cegah double submit / klik ganda & pastikan keranjang tidak kosong
-  if (isProcessingTransaction || cart.length === 0) return;
+  // Cegah double submit / klik ganda & beri warning jika diklik cepat dua kali
+  const nowMs = Date.now();
+  if (isProcessingTransaction || (nowMs - lastPaymentSubmitTime < PAYMENT_DOUBLE_CLICK_GUARD_MS)) {
+    showToast('⚠️ Jangan klik dua kali! Transaksi sedang diproses.', 'warning');
+    return;
+  }
+  if (cart.length === 0) return;
+
+  lastPaymentSubmitTime = nowMs;
   isProcessingTransaction = true;
 
   const btnPrint = document.getElementById('btnPayAndPrint');
   const btnOnly = document.getElementById('btnPayOnly');
-  btnPrint.disabled = true;
-  btnOnly.disabled = true;
+  btnPrint.classList.add('opacity-60');
+  btnOnly.classList.add('opacity-60');
 
   try {
     const { subtotal, discountAmount, grandTotal } = calculateCart();
@@ -6710,8 +6721,9 @@ async function processTransaction(shouldPrint = true) {
       nominalBayar = parseFloat(document.getElementById('cashPaidInput').value) || 0;
       if (nominalBayar < grandTotal) {
         showToast('Nominal pembayaran kurang!', 'error');
-        btnPrint.disabled = false;
-        btnOnly.disabled = false;
+        lastPaymentSubmitTime = 0;
+        btnPrint.classList.remove('opacity-60');
+        btnOnly.classList.remove('opacity-60');
         return;
       }
       kembalian = nominalBayar - grandTotal;
@@ -6720,8 +6732,9 @@ async function processTransaction(shouldPrint = true) {
       splitQris = parseFloat(document.getElementById('splitQrisInput').value) || 0;
       if (splitCash + splitQris !== grandTotal || splitCash <= 0 || splitQris <= 0) {
         showToast('Jumlah Cash + QRIS harus sama dengan total tagihan!', 'error');
-        btnPrint.disabled = false;
-        btnOnly.disabled = false;
+        lastPaymentSubmitTime = 0;
+        btnPrint.classList.remove('opacity-60');
+        btnOnly.classList.remove('opacity-60');
         return;
       }
       nominalBayar = grandTotal;
@@ -6900,6 +6913,8 @@ function resetCartAndReturn() {
   const btnOnly = document.getElementById('btnPayOnly');
   btnPrint.disabled = false;
   btnOnly.disabled = false;
+  btnPrint.classList.remove('opacity-60');
+  btnOnly.classList.remove('opacity-60');
   btnPrint.innerHTML = `<span>🖨️ Bayar &amp; Cetak Struk</span>`;
 }
 
@@ -8039,8 +8054,14 @@ function setupKeyboardShortcuts() {
 function showToast(message, type = 'info') {
   const container = document.getElementById('toastContainer');
   const toast = document.createElement('div');
-  const bg = type === 'success' ? 'bg-[var(--success)]' : type === 'error' ? 'bg-[var(--error)]' : 'bg-[var(--primary)] text-[var(--primary-foreground)]';
-  toast.className = `${bg} px-4 py-2 rounded-full text-xs sm:text-sm font-semibold shadow-2xl backdrop-blur-xl border border-white/25 fade-in pointer-events-auto flex items-center gap-2 ${type === 'info' ? '' : 'text-white'}`;
+  const bg = type === 'success'
+    ? 'bg-[var(--success)] text-white'
+    : type === 'error'
+      ? 'bg-[var(--error)] text-white'
+      : type === 'warning'
+        ? 'bg-amber-500 text-zinc-950'
+        : 'bg-[var(--primary)] text-[var(--primary-foreground)]';
+  toast.className = `${bg} px-4 py-2 rounded-full text-xs sm:text-sm font-semibold shadow-2xl backdrop-blur-xl border border-white/25 fade-in pointer-events-auto flex items-center gap-2`;
   toast.textContent = message;
   container.appendChild(toast);
   setTimeout(() => {
