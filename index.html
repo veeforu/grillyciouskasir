@@ -541,6 +541,398 @@
         animation: none !important;
       }
     }
+
+    /* ═══════════════════════════════════════════════════════
+       RECEIPT PRINTER PREVIEW COMPONENT (ANIMATED FEED)
+    ═══════════════════════════════════════════════════════ */
+    .rp-root {
+      --printer-radius: 1.5rem;
+      --printer-inset: 0.75rem;
+      --printer-inner-radius: calc(var(--printer-radius) - var(--printer-inset));
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      width: 100%;
+      max-width: 24rem;
+      margin: 0 auto;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .rp-machine {
+      position: relative;
+      isolation: isolate;
+      width: 100%;
+      overflow: hidden;
+      border-radius: var(--printer-radius);
+      border: 1px solid #1e293b;
+      background: linear-gradient(180deg, #27303f 0%, #171c26 100%);
+      padding: var(--printer-inset);
+      padding-bottom: 2rem;
+      box-shadow:
+        0 20px 36px -20px rgba(0, 0, 0, 0.72),
+        0 6px 14px -8px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.55);
+    }
+
+    html:not(.dark) .rp-machine {
+      border-color: #cbd5e1;
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+      box-shadow:
+        0 20px 36px -20px rgba(15, 23, 42, 0.35),
+        0 6px 14px -8px rgba(15, 23, 42, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        inset 0 -1px 0 rgba(148, 163, 184, 0.5);
+    }
+
+    .rp-machine::before {
+      content: '';
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      border-radius: inherit;
+      opacity: 0.22;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+      background-size: 160px 160px;
+      mix-blend-mode: overlay;
+    }
+
+    .rp-header {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      min-height: 2.5rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0 0.25rem 0.5rem;
+    }
+
+    .rp-status {
+      display: flex;
+      min-width: 0;
+      flex: 1;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .rp-indicator {
+      position: relative;
+      display: grid;
+      width: 1.25rem;
+      height: 1.25rem;
+      flex-shrink: 0;
+      place-items: center;
+    }
+
+    .rp-icon {
+      grid-column-start: 1;
+      grid-row-start: 1;
+      display: grid;
+      place-items: center;
+      opacity: 0;
+      transform: scale(0.94);
+      transition:
+        opacity 0.16s cubic-bezier(0.23, 1, 0.32, 1),
+        transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    .rp-icon-working {
+      color: #94a3b8;
+    }
+
+    html:not(.dark) .rp-icon-working {
+      color: #475569;
+    }
+
+    .rp-icon-complete {
+      color: #10b981;
+    }
+
+    .rp-root[data-stage="processing"] .rp-icon-working,
+    .rp-root[data-stage="printing"] .rp-icon-working {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .rp-root[data-stage="complete"] .rp-icon-complete {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .rp-spin {
+      animation: spin 0.85s linear infinite;
+    }
+
+    .rp-status-viewport {
+      position: relative;
+      display: grid;
+      min-width: 0;
+      flex: 1;
+      align-items: center;
+      height: 1.15rem;
+      overflow: hidden;
+    }
+
+    .rp-status-text {
+      grid-column-start: 1;
+      grid-row-start: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 0.75rem;
+      font-weight: 600;
+      line-height: 1;
+      color: #cbd5e1;
+      transition:
+        opacity 0.18s cubic-bezier(0.23, 1, 0.32, 1),
+        transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    html:not(.dark) .rp-status-text {
+      color: #334155;
+    }
+
+    .rp-status-text.rp-text-enter {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+
+    .rp-status-text.rp-text-exit {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+
+    .rp-led {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: #f59e0b;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.75);
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .rp-root[data-stage="printing"] .rp-led {
+      background: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+      animation: rpLedPulse 0.6s ease-in-out infinite alternate;
+    }
+
+    .rp-root[data-stage="complete"] .rp-led {
+      background: #10b981;
+      box-shadow: 0 0 9px rgba(16, 185, 129, 0.85);
+    }
+
+    @keyframes rpLedPulse {
+      from { opacity: 0.55; }
+      to { opacity: 1; }
+    }
+
+    .rp-screen {
+      position: relative;
+      z-index: 10;
+      isolation: isolate;
+      overflow: hidden;
+      border-radius: var(--printer-inner-radius);
+      border: 1px solid #090c12;
+      background: #0d121c;
+      padding: 0.8rem 0.95rem;
+      color: #e2e8f0;
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.7);
+    }
+
+    .rp-screen::after {
+      content: '';
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      border-radius: inherit;
+      box-shadow: inset 0 0 24px 4px rgba(0, 0, 0, 0.55);
+    }
+
+    .rp-screen-content {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .rp-slot {
+      position: absolute;
+      left: 1.5rem;
+      right: 1.5rem;
+      bottom: var(--printer-inset);
+      z-index: 40;
+      height: 0.5rem;
+      border-radius: 0.25rem;
+      border: 1px solid #05070a;
+      background: #05070a;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    html:not(.dark) .rp-slot {
+      border-color: #1e293b;
+      background: #0f172a;
+    }
+
+    .rp-output {
+      position: relative;
+      z-index: 50;
+      margin-top: -1rem;
+      width: calc(88% + 2.5rem);
+      max-width: 100%;
+      overflow: hidden;
+      padding: 0 1.25rem 1.25rem;
+    }
+
+    .rp-slot-shadow {
+      pointer-events: none;
+      position: absolute;
+      left: 1.25rem;
+      right: 1.25rem;
+      top: -0.25rem;
+      z-index: 20;
+      height: 0.5rem;
+      background: rgba(0, 0, 0, 0.72);
+      filter: blur(6px);
+      opacity: 0;
+      transition: opacity 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    .rp-root[data-stage="printing"] .rp-slot-shadow,
+    .rp-root[data-stage="complete"] .rp-slot-shadow {
+      opacity: 1;
+    }
+
+    .rp-paper-motion {
+      position: relative;
+      isolation: isolate;
+      opacity: 0;
+      transform: translateY(calc(-100% + 2px));
+      will-change: transform, opacity;
+    }
+
+    .rp-paper-motion::before {
+      content: '';
+      pointer-events: none;
+      position: absolute;
+      left: 0.75rem;
+      right: 0.75rem;
+      top: 0.75rem;
+      bottom: 1rem;
+      z-index: 0;
+      border-radius: 2px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .rp-paper-motion::after {
+      content: '';
+      pointer-events: none;
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      bottom: 0;
+      z-index: 0;
+      height: 0.75rem;
+      transform: translateY(6px);
+      border-radius: 9999px;
+      background: rgba(0, 0, 0, 0.14);
+      filter: blur(12px);
+    }
+
+    .rp-root[data-stage="processing"] .rp-paper-motion {
+      opacity: 0;
+      transform: translateY(calc(-100% + 2px));
+      animation: none;
+      transition: opacity 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    .rp-root[data-stage="printing"][data-feed="stepped"] .rp-paper-motion {
+      opacity: 1;
+      animation: rpSteppedFeed 1.75s linear forwards;
+      transition: opacity 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    .rp-root[data-stage="printing"][data-feed="smooth"] .rp-paper-motion {
+      opacity: 1;
+      animation: rpSmoothFeed 1.75s cubic-bezier(0.77, 0, 0.175, 1) forwards;
+      transition: opacity 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    .rp-root[data-stage="complete"] .rp-paper-motion {
+      opacity: 1;
+      transform: translateY(0%);
+      animation: none;
+      transition: opacity 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    @keyframes rpSteppedFeed {
+      0%     { transform: translateY(calc(-100% + 2px)); }
+      7.5%   { transform: translateY(-91%); }
+      10.5%  { transform: translateY(-91%); }
+      18%    { transform: translateY(-81%); }
+      21%    { transform: translateY(-81%); }
+      28.5%  { transform: translateY(-70%); }
+      31.5%  { transform: translateY(-70%); }
+      39%    { transform: translateY(-58%); }
+      42%    { transform: translateY(-58%); }
+      49.5%  { transform: translateY(-45%); }
+      52.5%  { transform: translateY(-45%); }
+      60%    { transform: translateY(-32%); }
+      63%    { transform: translateY(-32%); }
+      70.5%  { transform: translateY(-20%); }
+      73.5%  { transform: translateY(-20%); }
+      81%    { transform: translateY(-10%); }
+      84%    { transform: translateY(-10%); }
+      91.5%  { transform: translateY(-3%); }
+      94.5%  { transform: translateY(-3%); }
+      100%   { transform: translateY(0%); }
+    }
+
+    @keyframes rpSmoothFeed {
+      0%   { transform: translateY(calc(-100% + 2px)); }
+      100% { transform: translateY(0%); }
+    }
+
+    .rp-paper {
+      position: relative;
+      z-index: 10;
+      min-height: 12rem;
+      background-color: #ffffff;
+      background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.06) 0%, rgba(255, 255, 255, 0) 28px);
+      color: #000000;
+      padding: 1.15rem 0.6rem 1.35rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    .rp-paper .thermal-receipt {
+      background: transparent !important;
+      margin: 0 auto;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .rp-spin,
+      .rp-led {
+        animation: none !important;
+      }
+      .rp-root[data-stage="printing"] .rp-paper-motion,
+      .rp-root[data-stage="complete"] .rp-paper-motion {
+        animation: none !important;
+        transform: translateY(0%) !important;
+        opacity: 1 !important;
+      }
+      .rp-icon,
+      .rp-status-text,
+      .rp-slot-shadow {
+        transition: none !important;
+      }
+    }
   </style>
   <script>
     (function() {
@@ -3492,8 +3884,52 @@ function generateShortHex() {
         <button onclick="closeModal('receipt')" class="w-8 h-8 rounded-full hover:bg-[var(--content)] flex items-center justify-center text-[var(--muted-foreground)] text-lg cursor-pointer">&times;</button>
       </div>
 
-      <div class="p-4 overflow-y-auto max-h-[70vh] bg-neutral-900 flex justify-center">
-        <div id="previewReceiptBox" class="shadow-md border border-neutral-700 bg-white text-black rounded-sm"></div>
+      <div class="p-4 overflow-y-auto max-h-[68vh] bg-neutral-950/90 flex justify-center items-start">
+        <section id="receiptPrinterRoot" class="rp-root" aria-label="Receipt printer" data-stage="complete" data-feed="smooth">
+          <div class="rp-machine">
+            <div class="rp-header">
+              <div class="rp-status">
+                <span class="rp-indicator" aria-hidden="true">
+                  <span class="rp-icon rp-icon-working">
+                    <svg class="rp-spin" width="18" height="18" viewBox="0 0 256 256" fill="currentColor">
+                      <path d="M236,128a108,108,0,0,1-216,0c0-42.52,24.73-81.34,63-98.9A12,12,0,1,1,93,50.91C63.24,64.57,44,94.83,44,128a84,84,0,0,0,168,0c0-33.17-19.24-63.43-49-77.09A12,12,0,1,1,173,29.1C211.27,46.66,236,85.48,236,128Z"/>
+                    </svg>
+                  </span>
+                  <span class="rp-icon rp-icon-complete">
+                    <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor">
+                      <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/>
+                    </svg>
+                  </span>
+                </span>
+                <div class="rp-status-viewport" aria-live="polite" role="status">
+                  <span id="rpStatusText" class="rp-status-text">Struk siap dicetak</span>
+                </div>
+              </div>
+              <span class="rp-led" aria-hidden="true"></span>
+            </div>
+
+            <div class="rp-screen">
+              <div class="rp-screen-content">
+                <div class="min-w-0">
+                  <p id="rpScreenLabel" class="text-[10px] font-mono uppercase tracking-wider text-sky-400 leading-tight">VEE POS • THERMAL</p>
+                  <p id="rpScreenTitle" class="text-xs font-bold text-white truncate mt-0.5">Menyiapkan struk...</p>
+                </div>
+                <p id="rpScreenMeta" class="text-xs font-mono font-black text-emerald-400 flex-shrink-0 text-right">-</p>
+              </div>
+            </div>
+
+            <div class="rp-slot" aria-hidden="true"></div>
+          </div>
+
+          <div class="rp-output">
+            <div class="rp-slot-shadow" aria-hidden="true"></div>
+            <div id="rpPaperMotion" class="rp-paper-motion" aria-hidden="false">
+              <article id="rpPaper" class="rp-paper">
+                <div id="previewReceiptBox"></div>
+              </article>
+            </div>
+          </div>
+        </section>
       </div>
 
       <div class="p-4 border-t border-[var(--card-border)] space-y-2">
@@ -8223,9 +8659,15 @@ function toggleTheme() {
 
 function openModal(id) {
   document.getElementById(`modal-${id}`).classList.remove('hidden');
+  if (id === 'receipt') {
+    playReceiptPrinterAnimation();
+  }
 }
 
 function closeModal(id) {
+  if (id === 'receipt') {
+    clearReceiptPrinterTimers();
+  }
   document.getElementById(`modal-${id}`).classList.add('hidden');
 }
 
@@ -8503,6 +8945,177 @@ function initSpotlightTextUX() {
   });
 }
 
+
+// ═══════════════════════════════════════════════════════
+// RECEIPT PRINTER ANIMATION CONTROLLER
+// ═══════════════════════════════════════════════════════
+const RECEIPT_TOOTH_COUNT = 40;
+const RECEIPT_TOOTH_DEPTH = 4;
+const RECEIPT_FEED_STORAGE_KEY = 'pos_receipt_feed_motion_v1';
+
+const rpState = {
+  stage: 'complete',
+  feedMotion: 'smooth',
+  timerPrint: null,
+  timerComplete: null
+};
+
+function buildReceiptClipPath() {
+  const pts = [];
+  const total = RECEIPT_TOOTH_COUNT * 2;
+  for (let i = 0; i < total; i++) {
+    const x = 100 - ((i + 1) * 100) / total;
+    const y = i % 2 === 0 ? '100%' : `calc(100% - ${RECEIPT_TOOTH_DEPTH}px)`;
+    pts.push(`${x}% ${y}`);
+  }
+  return `polygon(0 0, 100% 0, 100% calc(100% - ${RECEIPT_TOOTH_DEPTH}px), ${pts.join(', ')})`;
+}
+
+function initReceiptPrinter() {
+  const paper = document.getElementById('rpPaper');
+  if (paper) {
+    paper.style.clipPath = buildReceiptClipPath();
+  }
+  applyReceiptFeedMotionUI();
+}
+
+function applyReceiptFeedMotionUI() {
+  const root = document.getElementById('receiptPrinterRoot');
+  if (root) root.setAttribute('data-feed', rpState.feedMotion);
+}
+
+function setReceiptFeedMotion(mode) {
+  rpState.feedMotion = mode === 'smooth' ? 'smooth' : 'stepped';
+  try { localStorage.setItem(RECEIPT_FEED_STORAGE_KEY, rpState.feedMotion); } catch (e) {}
+  applyReceiptFeedMotionUI();
+  playReceiptPrinterAnimation();
+}
+
+function clearReceiptPrinterTimers() {
+  if (rpState.timerPrint) {
+    clearTimeout(rpState.timerPrint);
+    rpState.timerPrint = null;
+  }
+  if (rpState.timerComplete) {
+    clearTimeout(rpState.timerComplete);
+    rpState.timerComplete = null;
+  }
+}
+
+function getReceiptStageLabels() {
+  if (previewMode === 'kitchen') {
+    return {
+      processing: 'Menyiapkan tiket dapur...',
+      printing: 'Mencetak pesanan kitchen...',
+      complete: 'Tiket dapur siap!'
+    };
+  }
+  if (previewMode === 'settlement') {
+    return {
+      processing: 'Menghitung laporan shift...',
+      printing: 'Mencetak settlement...',
+      complete: 'Laporan shift siap!'
+    };
+  }
+  return {
+    processing: 'Memproses pesanan...',
+    printing: 'Mencetak struk...',
+    complete: 'Order selesai • Struk siap!'
+  };
+}
+
+function updateReceiptScreenInfo() {
+  const labelEl = document.getElementById('rpScreenLabel');
+  const titleEl = document.getElementById('rpScreenTitle');
+  const metaEl = document.getElementById('rpScreenMeta');
+  if (!labelEl || !titleEl || !metaEl) return;
+
+  const printer = getPrinterConfig();
+  const widthText = printer.paperWidth === '80mm' ? '80MM' : '58MM';
+
+  if (previewMode === 'kitchen' && activeKitchenTicketData) {
+    const qtySum = (activeKitchenTicketData.items || []).reduce((s, i) => s + Number(i.qty || 0), 0);
+    labelEl.textContent = `KITCHEN TICKET • ${widthText}`;
+    titleEl.textContent = activeKitchenTicketData.tableName || 'Pesanan Dapur';
+    metaEl.textContent = qtySum > 0 ? `${qtySum} item` : 'INFO';
+  } else if (previewMode === 'settlement' && activeSettlementData) {
+    labelEl.textContent = `CLOSING SHIFT • ${widthText}`;
+    titleEl.textContent = activeSettlementData.idShift || 'Settlement';
+    metaEl.textContent = formatRp(activeSettlementData.totalSales || 0);
+  } else if (activeReceiptData) {
+    labelEl.textContent = activeReceiptData.isVoid
+      ? `STRUK VOID • ${widthText}`
+      : `STRUK #${activeReceiptData.idPenjual} • ${widthText}`;
+    titleEl.textContent = activeReceiptData.note
+      ? `${activeReceiptData.note}`
+      : `${activeReceiptData.metodeLabel || activeReceiptData.metodePembayaran}`;
+    metaEl.textContent = formatRp(activeReceiptData.totalBelanja || 0);
+  } else {
+    labelEl.textContent = `VEE POS • ${widthText}`;
+    titleEl.textContent = 'Siap mencetak';
+    metaEl.textContent = '-';
+  }
+}
+
+function setReceiptStatusText(text) {
+  const el = document.getElementById('rpStatusText');
+  if (!el || el.textContent === text) return;
+  el.classList.add('rp-text-exit');
+  setTimeout(() => {
+    el.textContent = text;
+    el.classList.remove('rp-text-exit');
+    el.classList.add('rp-text-enter');
+    void el.offsetWidth;
+    el.classList.remove('rp-text-enter');
+  }, 110);
+}
+
+function setReceiptPrinterStage(stage) {
+  const root = document.getElementById('receiptPrinterRoot');
+  const paperMotion = document.getElementById('rpPaperMotion');
+  if (!root) return;
+
+  rpState.stage = stage;
+  root.setAttribute('data-stage', stage);
+  if (paperMotion) {
+    paperMotion.setAttribute('aria-hidden', stage !== 'complete' ? 'true' : 'false');
+  }
+
+  const labels = getReceiptStageLabels();
+  setReceiptStatusText(labels[stage] || labels.complete);
+}
+
+function playReceiptPrinterAnimation() {
+  const root = document.getElementById('receiptPrinterRoot');
+  const paperMotion = document.getElementById('rpPaperMotion');
+  if (!root) return;
+
+  clearReceiptPrinterTimers();
+  applyReceiptFeedMotionUI();
+  updateReceiptScreenInfo();
+
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reducedMotion) {
+    setReceiptPrinterStage('complete');
+    return;
+  }
+
+  // Restart CSS keyframe cleanly
+  setReceiptPrinterStage('processing');
+  if (paperMotion) {
+    paperMotion.style.animation = 'none';
+    void paperMotion.offsetWidth;
+    paperMotion.style.animation = '';
+  }
+
+  rpState.timerPrint = setTimeout(() => {
+    setReceiptPrinterStage('printing');
+    rpState.timerComplete = setTimeout(() => {
+      setReceiptPrinterStage('complete');
+    }, 1780);
+  }, 450);
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   const isDark = document.documentElement.classList.contains('dark');
   document.getElementById('iconSun').classList.toggle('hidden', !isDark);
@@ -8510,6 +9123,7 @@ window.addEventListener('DOMContentLoaded', () => {
   init();
   initSpotlightTextUX();
   initScrollRevealUX();
+  initReceiptPrinter();
 });
 </script>
 </body>
