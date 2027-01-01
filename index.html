@@ -1691,7 +1691,7 @@
 
               <textarea id="rawAppsScript" class="hidden">/**
  * ==============================================================================
- * GOOGLE APPS SCRIPT - VEE POS (V5.3 - SYNC FULL & HAPUS DATA SHEET)
+ * GOOGLE APPS SCRIPT - VEE POS (V5.4 - SYNC FULL & HAPUS DATA SHEET)
  * ==============================================================================
  * Spreadsheet ID Target: 1sAFSiXcWta0ZXM5JgeZlYPPRMzk_TZyNpXQ6Gepv4T4
  */
@@ -2533,6 +2533,21 @@ function doPost(e) {
 
       payload.sheets.forEach(rawName => {
         const name = String(rawName || '').trim().toUpperCase();
+        if (name === 'HARIAN_1_31') {
+          let countCleared = 0;
+          for (let d = 1; d <= 31; d++) {
+            const daySh = ss.getSheetByName(String(d));
+            if (!daySh) continue;
+            const lastRowDay = daySh.getLastRow();
+            if (lastRowDay > 1) {
+              // Hanya bersihkan kolom A-E dari baris 2 agar header & rumus TOTAL OMZET (G1:H1) tetap aman
+              daySh.getRange(2, 1, lastRowDay - 1, 5).clearContent().setBackground(null);
+            }
+            countCleared++;
+          }
+          cleared.push('SHEET 1-31 (' + countCleared + ' sheet)');
+          return;
+        }
         if (ALLOWED_SHEETS.indexOf(name) === -1) return;
         const sh = ss.getSheetByName(name);
         if (!sh) {
@@ -2899,12 +2914,12 @@ function generateShortHex() {
 </textarea>
               <div class="mt-4 p-4 rounded-2xl bg-[var(--content)] border border-[var(--card-border)] space-y-2.5">
                 <div class="flex items-center justify-between">
-                  <span class="font-bold text-[11px]">📜 Script Google Apps Script (Code.gs V5.3):</span>
+                  <span class="font-bold text-[11px]">📜 Script Google Apps Script (Code.gs V5.4):</span>
                   <button onclick="copyAppsScriptCode()" class="px-3 py-1.5 text-[10px] font-bold rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer hover:opacity-90 active:scale-95 shadow-xs">📋 Salin Kode Script Lengkap</button>
                 </div>
                 <div class="text-[11px] text-[var(--muted-foreground)] leading-relaxed space-y-1.5">
                   <p><strong>Langkah 1:</strong> Buka spreadsheet database kasir Anda (<a href="https://docs.google.com/spreadsheets/d/1sAFSiXcWta0ZXM5JgeZlYPPRMzk_TZyNpXQ6Gepv4T4/edit" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] underline">Buka Spreadsheet</a>).</p>
-                  <p><strong>Langkah 2:</strong> Klik menu <strong>Ekstensi &gt; Apps Script</strong>, paste kode baru V5.3 di atas, lalu simpan (Ctrl+S).</p>
+                  <p><strong>Langkah 2:</strong> Klik menu <strong>Ekstensi &gt; Apps Script</strong>, paste kode baru V5.4 di atas, lalu simpan (Ctrl+S).</p>
                   <p><strong>Langkah 3:</strong> Klik <strong>Deploy &gt; Manage deployments &gt; Edit (ikon pensil) &gt; New version &gt; Deploy</strong>.</p>
                 </div>
               </div>
@@ -2953,7 +2968,7 @@ function generateShortHex() {
 
             <div class="space-y-3 text-xs">
               <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-[var(--error)] text-[11px] leading-relaxed">
-                <strong>Perhatian:</strong> Data yang dihapus di Google Spreadsheet <strong>tidak dapat dikembalikan</strong>. Khusus <strong>ARUS STOCK</strong> hanya log kolom A–J yang dikosongkan agar tabel rekap L–Q tetap utuh. Pastikan Apps Script sudah di-deploy versi <strong>V5.3</strong>.
+                <strong>Perhatian:</strong> Data yang dihapus di Google Spreadsheet <strong>tidak dapat dikembalikan</strong>. Khusus <strong>ARUS STOCK</strong> hanya log kolom A–J yang dikosongkan agar tabel rekap L–Q tetap utuh. Pastikan Apps Script sudah di-deploy versi <strong>V5.4</strong>.
               </div>
 
               <div class="flex items-center justify-between gap-2">
@@ -3014,6 +3029,14 @@ function generateShortHex() {
                   <div class="min-w-0">
                     <p class="font-bold text-[var(--foreground)]">Void Log</p>
                     <p class="text-[10px] text-[var(--muted-foreground)]">Sheet: VOID LOG</p>
+                  </div>
+                </label>
+
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[var(--content)] border border-[var(--card-border)] cursor-pointer hover:border-rose-500/40 transition-colors sm:col-span-2">
+                  <input type="checkbox" value="HARIAN_1_31" onchange="updateClearSheetsButtonState()" class="clear-sheet-cb accent-rose-500 w-4 h-4 rounded" />
+                  <div class="min-w-0">
+                    <p class="font-bold text-[var(--foreground)]">Rekap Harian (Sheet 1–31)</p>
+                    <p class="text-[10px] text-[var(--muted-foreground)]">Sheet: 1 s/d 31 (kolom A–E, rumus TOTAL OMZET G1:H1 tetap aman)</p>
                   </div>
                 </label>
               </div>
@@ -4563,7 +4586,7 @@ function requestClearSpreadsheetData() {
   openAdminPinModal({
     type: 'CLEAR_SPREADSHEET_DATA',
     title: 'Hapus Data Google Spreadsheet (Admin)',
-    targetDesc: `Mengosongkan data sheet: ${sheets.join(', ')}${clearLocal ? ' (+ data lokal sesuai)' : ''}`,
+    targetDesc: `Mengosongkan data sheet: ${sheets.map(s => s === 'HARIAN_1_31' ? 'Sheet 1–31' : s).join(', ')}${clearLocal ? ' (+ data lokal sesuai)' : ''}`,
     requireReason: true,
     reasonPlaceholder: 'Contoh: Reset data uji coba / Tutup buku bulanan',
     payloadData: { sheets, clearLocal }
@@ -4641,14 +4664,14 @@ async function executeClearSpreadsheetData(sheets, clearLocal, reason) {
     } else {
       const errMsg = (resJson && resJson.error)
         ? resJson.error
-        : 'Respons Apps Script tidak mendukung aksi hapus sheet. Pastikan Code.gs V5.3 sudah di-paste & di-deploy New version.';
+        : 'Respons Apps Script tidak mendukung aksi hapus sheet. Pastikan Code.gs V5.4 sudah di-paste & di-deploy New version.';
       setClearSheetsStatus(errMsg, 'error');
       showToast(errMsg, 'error');
       updateSyncStatus('offline', 'Gagal Hapus');
     }
   } catch (err) {
     console.error('Gagal hapus data spreadsheet:', err);
-    const errMsg = 'Gagal terhubung ke Google Apps Script. Cek koneksi & pastikan Code.gs V5.3 sudah di-deploy.';
+    const errMsg = 'Gagal terhubung ke Google Apps Script. Cek koneksi & pastikan Code.gs V5.4 sudah di-deploy.';
     setClearSheetsStatus(errMsg, 'error');
     showToast(errMsg, 'error');
     updateSyncStatus('offline', 'Offline Cache');
@@ -8774,7 +8797,7 @@ async function testSpreadsheetConnection() {
 
 function copyAppsScriptCode() {
   const code = document.getElementById('rawAppsScript').value;
-  copyTextAndToast(code, 'Kode Google Apps Script V5.3 berhasil disalin!');
+  copyTextAndToast(code, 'Kode Google Apps Script V5.4 berhasil disalin!');
 }
 
 function renderShiftDashboard() {
