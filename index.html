@@ -1691,7 +1691,7 @@
 
               <textarea id="rawAppsScript" class="hidden">/**
  * ==============================================================================
- * GOOGLE APPS SCRIPT - VEE POS (V5.2 - SYNC VIEW MENU, KATEGORI & STOK FULL)
+ * GOOGLE APPS SCRIPT - VEE POS (V5.3 - SYNC FULL & HAPUS DATA SHEET)
  * ==============================================================================
  * Spreadsheet ID Target: 1sAFSiXcWta0ZXM5JgeZlYPPRMzk_TZyNpXQ6Gepv4T4
  */
@@ -2519,6 +2519,48 @@ function doPost(e) {
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (payload.action === 'CLEAR_SHEETS_DATA' && Array.isArray(payload.sheets)) {
+      const ALLOWED_SHEETS = [
+        'PENJUALAN',
+        'DETAIL PENJUALAN',
+        'ARUS STOCK',
+        'SHIFT CLOSING',
+        'KAS LACI',
+        'VOID LOG'
+      ];
+      const cleared = [];
+      const notFound = [];
+
+      payload.sheets.forEach(rawName => {
+        const name = String(rawName || '').trim().toUpperCase();
+        if (ALLOWED_SHEETS.indexOf(name) === -1) return;
+        const sh = ss.getSheetByName(name);
+        if (!sh) {
+          notFound.push(name);
+          return;
+        }
+        const lastRow = sh.getLastRow();
+        if (lastRow > 1) {
+          if (name === 'ARUS STOCK') {
+            // Hanya bersihkan log arus stok (kolom A-J) agar tabel rekap L-Q tetap aman
+            sh.getRange(2, 1, lastRow - 1, 10).clearContent().setBackground(null);
+          } else {
+            const lastCol = Math.max(sh.getLastColumn(), 1);
+            sh.getRange(2, 1, lastRow - 1, lastCol).clearContent().setBackground(null);
+          }
+        }
+        cleared.push(name);
+      });
+
+      SpreadsheetApp.flush();
+      return ContentService.createTextOutput(JSON.stringify({
+        success: true,
+        cleared: cleared,
+        notFound: notFound,
+        message: 'Data sheet berhasil dihapus: ' + cleared.join(', ')
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (payload.action === 'CASH_DRAWER_LOG' && payload.entry) {
       const ent = payload.entry;
       let cdSheet = ss.getSheetByName('KAS LACI');
@@ -2857,12 +2899,12 @@ function generateShortHex() {
 </textarea>
               <div class="mt-4 p-4 rounded-2xl bg-[var(--content)] border border-[var(--card-border)] space-y-2.5">
                 <div class="flex items-center justify-between">
-                  <span class="font-bold text-[11px]">📜 Script Google Apps Script (Code.gs V5.2):</span>
+                  <span class="font-bold text-[11px]">📜 Script Google Apps Script (Code.gs V5.3):</span>
                   <button onclick="copyAppsScriptCode()" class="px-3 py-1.5 text-[10px] font-bold rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer hover:opacity-90 active:scale-95 shadow-xs">📋 Salin Kode Script Lengkap</button>
                 </div>
                 <div class="text-[11px] text-[var(--muted-foreground)] leading-relaxed space-y-1.5">
                   <p><strong>Langkah 1:</strong> Buka spreadsheet database kasir Anda (<a href="https://docs.google.com/spreadsheets/d/1sAFSiXcWta0ZXM5JgeZlYPPRMzk_TZyNpXQ6Gepv4T4/edit" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] underline">Buka Spreadsheet</a>).</p>
-                  <p><strong>Langkah 2:</strong> Klik menu <strong>Ekstensi &gt; Apps Script</strong>, paste kode baru V5.2 di atas, lalu simpan (Ctrl+S).</p>
+                  <p><strong>Langkah 2:</strong> Klik menu <strong>Ekstensi &gt; Apps Script</strong>, paste kode baru V5.3 di atas, lalu simpan (Ctrl+S).</p>
                   <p><strong>Langkah 3:</strong> Klik <strong>Deploy &gt; Manage deployments &gt; Edit (ikon pensil) &gt; New version &gt; Deploy</strong>.</p>
                 </div>
               </div>
@@ -2894,6 +2936,101 @@ function generateShortHex() {
                   <span>🔒 Reset Data Lokal (Admin)</span>
                 </button>
               </div>
+            </div>
+          </div>
+
+          <div class="p-5 rounded-3xl border border-rose-500/35 ios-glass space-y-4">
+            <div class="flex items-center justify-between pb-2 border-b border-[var(--card-border)]">
+              <div class="flex items-center gap-2.5">
+                <span class="text-lg">🗑️</span>
+                <div>
+                  <h3 class="text-sm font-bold">Hapus Data Spreadsheet (Admin)</h3>
+                  <p class="text-[11px] text-[var(--muted-foreground)]">Kosongkan baris data pada sheet terpilih di Google Sheets (header &amp; rumus tetap aman)</p>
+                </div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-[var(--error)]">PIN Admin</span>
+            </div>
+
+            <div class="space-y-3 text-xs">
+              <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-[var(--error)] text-[11px] leading-relaxed">
+                <strong>Perhatian:</strong> Data yang dihapus di Google Spreadsheet <strong>tidak dapat dikembalikan</strong>. Khusus <strong>ARUS STOCK</strong> hanya log kolom A–J yang dikosongkan agar tabel rekap L–Q tetap utuh. Pastikan Apps Script sudah di-deploy versi <strong>V5.3</strong>.
+              </div>
+
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-[var(--muted-foreground)]">Pilih sheet yang ingin dikosongkan:</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="toggleAllClearSheetCheckboxes(true)" class="px-2.5 py-1 rounded-full liquid-pill text-[10px] font-bold cursor-pointer">
+                    Pilih Semua
+                  </button>
+                  <button type="button" onclick="toggleAllClearSheetCheckboxes(false)" class="px-2.5 py-1 rounded-full liquid-pill text-[10px] font-bold cursor-pointer">
+                    Batal Pilih
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[var(--content)] border border-[var(--card-border)] cursor-pointer hover:border-rose-500/40 transition-colors">
+                  <input type="checkbox" value="PENJUALAN" onchange="updateClearSheetsButtonState()" class="clear-sheet-cb accent-rose-500 w-4 h-4 rounded" />
+                  <div class="min-w-0">
+                    <p class="font-bold text-[var(--foreground)]">Penjualan</p>
+                    <p class="text-[10px] text-[var(--muted-foreground)]">Sheet: PENJUALAN</p>
+                  </div>
+                </label>
+
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[var(--content)] border border-[var(--card-border)] cursor-pointer hover:border-rose-500/40 transition-colors">
+                  <input type="checkbox" value="DETAIL PENJUALAN" onchange="updateClearSheetsButtonState()" class="clear-sheet-cb accent-rose-500 w-4 h-4 rounded" />
+                  <div class="min-w-0">
+                    <p class="font-bold text-[var(--foreground)]">Detail Penjualan</p>
+                    <p class="text-[10px] text-[var(--muted-foreground)]">Sheet: DETAIL PENJUALAN</p>
+                  </div>
+                </label>
+
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[var(--content)] border border-[var(--card-border)] cursor-pointer hover:border-rose-500/40 transition-colors">
+                  <input type="checkbox" value="ARUS STOCK" onchange="updateClearSheetsButtonState()" class="clear-sheet-cb accent-rose-500 w-4 h-4 rounded" />
+                  <div class="min-w-0">
+                    <p class="font-bold text-[var(--foreground)]">Arus Stock</p>
+                    <p class="text-[10px] text-[var(--muted-foreground)]">Sheet: ARUS STOCK (log A–J)</p>
+                  </div>
+                </label>
+
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[var(--content)] border border-[var(--card-border)] cursor-pointer hover:border-rose-500/40 transition-colors">
+                  <input type="checkbox" value="SHIFT CLOSING" onchange="updateClearSheetsButtonState()" class="clear-sheet-cb accent-rose-500 w-4 h-4 rounded" />
+                  <div class="min-w-0">
+                    <p class="font-bold text-[var(--foreground)]">Shift Closing</p>
+                    <p class="text-[10px] text-[var(--muted-foreground)]">Sheet: SHIFT CLOSING</p>
+                  </div>
+                </label>
+
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[var(--content)] border border-[var(--card-border)] cursor-pointer hover:border-rose-500/40 transition-colors">
+                  <input type="checkbox" value="KAS LACI" onchange="updateClearSheetsButtonState()" class="clear-sheet-cb accent-rose-500 w-4 h-4 rounded" />
+                  <div class="min-w-0">
+                    <p class="font-bold text-[var(--foreground)]">Kas Laci</p>
+                    <p class="text-[10px] text-[var(--muted-foreground)]">Sheet: KAS LACI</p>
+                  </div>
+                </label>
+
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-[var(--content)] border border-[var(--card-border)] cursor-pointer hover:border-rose-500/40 transition-colors">
+                  <input type="checkbox" value="VOID LOG" onchange="updateClearSheetsButtonState()" class="clear-sheet-cb accent-rose-500 w-4 h-4 rounded" />
+                  <div class="min-w-0">
+                    <p class="font-bold text-[var(--foreground)]">Void Log</p>
+                    <p class="text-[10px] text-[var(--muted-foreground)]">Sheet: VOID LOG</p>
+                  </div>
+                </label>
+              </div>
+
+              <label class="flex items-center gap-2 cursor-pointer pt-1">
+                <input id="clearLocalWithSheetsCheckbox" type="checkbox" checked class="accent-[var(--link)] w-4 h-4 rounded" />
+                <span class="text-[11px] font-semibold text-[var(--muted-foreground)]">Kosongkan juga cache data lokal yang sesuai di perangkat ini</span>
+              </label>
+
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button type="button" id="btnClearSelectedSheets" onclick="requestClearSpreadsheetData()" disabled
+                  class="px-4 py-2.5 font-bold rounded-full liquid-pill-danger cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 shadow-xs active:scale-95 transition-all">
+                  <span>🔒 Hapus Data Terpilih (0)</span>
+                </button>
+              </div>
+
+              <div id="clearSheetsStatusMsg" class="hidden p-2.5 rounded-xl text-[11px] font-semibold"></div>
             </div>
           </div>
 
@@ -4382,6 +4519,144 @@ function requestFactoryResetWebApp() {
   });
 }
 
+function toggleAllClearSheetCheckboxes(checked) {
+  document.querySelectorAll('.clear-sheet-cb').forEach(cb => {
+    cb.checked = !!checked;
+  });
+  updateClearSheetsButtonState();
+}
+
+function updateClearSheetsButtonState() {
+  const checked = Array.from(document.querySelectorAll('.clear-sheet-cb:checked'));
+  const btn = document.getElementById('btnClearSelectedSheets');
+  if (!btn) return;
+  btn.disabled = checked.length === 0;
+  btn.innerHTML = `<span>🔒 Hapus Data Terpilih (${checked.length})</span>`;
+}
+
+function setClearSheetsStatus(message, type = 'info') {
+  const el = document.getElementById('clearSheetsStatusMsg');
+  if (!el) return;
+  el.classList.remove('hidden', 'bg-emerald-500/15', 'text-[var(--success)]', 'border', 'border-emerald-500/30', 'bg-rose-500/15', 'text-[var(--error)]', 'border-rose-500/30', 'bg-blue-500/15', 'text-[var(--link)]', 'border-blue-500/30');
+  if (type === 'success') {
+    el.classList.add('bg-emerald-500/15', 'text-[var(--success)]', 'border', 'border-emerald-500/30');
+  } else if (type === 'error') {
+    el.classList.add('bg-rose-500/15', 'text-[var(--error)]', 'border', 'border-rose-500/30');
+  } else {
+    el.classList.add('bg-blue-500/15', 'text-[var(--link)]', 'border', 'border-blue-500/30');
+  }
+  el.textContent = message;
+}
+
+function requestClearSpreadsheetData() {
+  const sheets = Array.from(document.querySelectorAll('.clear-sheet-cb:checked')).map(cb => cb.value);
+  if (!sheets.length) {
+    showToast('Pilih minimal satu sheet yang ingin dihapus!', 'error');
+    return;
+  }
+  const apiUrl = getAppsScriptUrl();
+  if (!apiUrl) {
+    showToast('URL Google Apps Script belum diatur!', 'error');
+    return;
+  }
+  const clearLocal = document.getElementById('clearLocalWithSheetsCheckbox')?.checked !== false;
+  openAdminPinModal({
+    type: 'CLEAR_SPREADSHEET_DATA',
+    title: 'Hapus Data Google Spreadsheet (Admin)',
+    targetDesc: `Mengosongkan data sheet: ${sheets.join(', ')}${clearLocal ? ' (+ data lokal sesuai)' : ''}`,
+    requireReason: true,
+    reasonPlaceholder: 'Contoh: Reset data uji coba / Tutup buku bulanan',
+    payloadData: { sheets, clearLocal }
+  });
+}
+
+async function executeClearSpreadsheetData(sheets, clearLocal, reason) {
+  const apiUrl = getAppsScriptUrl();
+  if (!apiUrl) {
+    showToast('URL Google Apps Script belum diatur!', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('btnClearSelectedSheets');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span>⏳ Menghapus di Sheets...</span>';
+  }
+  setClearSheetsStatus(`Menghapus data sheet: ${sheets.join(', ')}...`, 'info');
+  updateSyncStatus('syncing', 'Menghapus Data...');
+
+  try {
+    const resp = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'CLEAR_SHEETS_DATA',
+        sheets: sheets,
+        reason: reason || '',
+        cashier: activeShift ? activeShift.cashier : 'Admin',
+        time: formatNowIndonesian(),
+        device: getDeviceInfo()
+      })
+    });
+    const resJson = await resp.json();
+
+    if (resJson && resJson.success && Array.isArray(resJson.cleared)) {
+      if (clearLocal) {
+        if (sheets.includes('PENJUALAN') || sheets.includes('DETAIL PENJUALAN')) {
+          transactions = [];
+          saveTransactions();
+          if (sheets.includes('PENJUALAN')) {
+            nextIdPenjual = 1;
+            try { localStorage.setItem(STORAGE_KEYS.NEXT_ID, nextIdPenjual); } catch (e) {}
+          }
+          renderHistoryList();
+        }
+        if (sheets.includes('ARUS STOCK')) {
+          stockLogs = [];
+          saveStockLogs();
+          renderStockLogsTable();
+        }
+        if (sheets.includes('SHIFT CLOSING')) {
+          shiftHistory = [];
+          try { localStorage.setItem(STORAGE_KEYS.SHIFT_HISTORY, JSON.stringify(shiftHistory)); } catch (e) {}
+          renderHistoryList();
+        }
+        if (sheets.includes('KAS LACI')) {
+          cashDrawerLogs = [];
+          try { localStorage.setItem(STORAGE_KEYS.CASH_DRAWER_LOGS, JSON.stringify(cashDrawerLogs)); } catch (e) {}
+        }
+        updateShiftUI();
+        updateLocalCacheSizeBadge();
+      }
+
+      const clearedLabel = resJson.cleared.length ? resJson.cleared.join(', ') : '-';
+      const notFoundNote = (Array.isArray(resJson.notFound) && resJson.notFound.length)
+        ? ` (Sheet tidak ditemukan: ${resJson.notFound.join(', ')})`
+        : '';
+      const msg = `Berhasil menghapus data sheet: ${clearedLabel}${notFoundNote}.`;
+      setClearSheetsStatus(msg, 'success');
+      showToast(msg, 'success');
+      updateSyncStatus('online', 'Sheets Terhubung');
+      toggleAllClearSheetCheckboxes(false);
+    } else {
+      const errMsg = (resJson && resJson.error)
+        ? resJson.error
+        : 'Respons Apps Script tidak mendukung aksi hapus sheet. Pastikan Code.gs V5.3 sudah di-paste & di-deploy New version.';
+      setClearSheetsStatus(errMsg, 'error');
+      showToast(errMsg, 'error');
+      updateSyncStatus('offline', 'Gagal Hapus');
+    }
+  } catch (err) {
+    console.error('Gagal hapus data spreadsheet:', err);
+    const errMsg = 'Gagal terhubung ke Google Apps Script. Cek koneksi & pastikan Code.gs V5.3 sudah di-deploy.';
+    setClearSheetsStatus(errMsg, 'error');
+    showToast(errMsg, 'error');
+    updateSyncStatus('offline', 'Offline Cache');
+  } finally {
+    updateClearSheetsButtonState();
+  }
+}
+
 function getAdminPin() {
   try {
     return localStorage.getItem(STORAGE_KEYS.ADMIN_PIN) || DEFAULT_ADMIN_PIN;
@@ -4476,6 +4751,8 @@ function submitAdminPinVerification(e) {
     executeDeleteStockLog(action.payloadData.logId, reason);
   } else if (action.type === 'FACTORY_RESET_WEBAPP') {
     clearWebAppCache(true);
+  } else if (action.type === 'CLEAR_SPREADSHEET_DATA') {
+    executeClearSpreadsheetData(action.payloadData.sheets, action.payloadData.clearLocal, reason);
   }
 }
 
@@ -8497,7 +8774,7 @@ async function testSpreadsheetConnection() {
 
 function copyAppsScriptCode() {
   const code = document.getElementById('rawAppsScript').value;
-  copyTextAndToast(code, 'Kode Google Apps Script V5.2 berhasil disalin!');
+  copyTextAndToast(code, 'Kode Google Apps Script V5.3 berhasil disalin!');
 }
 
 function renderShiftDashboard() {
